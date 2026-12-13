@@ -382,11 +382,10 @@ def time_methods(model, counts=(32, 128, 512), n_prev=50, repeats=8, lambdas=(1.
                     if method == "plain":
                         plain_samples(model, 1)
                     else:
-                        # note: timed at strength 5 for every lambda (cost barely depends on it)
                         steered_denoise(SCHED, *make_core_functions(model, prev, 5.0), torch.randn(n, DIM),
                                         **CORE_MODES[method])
-                out[f"{l}|{n}|{method}"] = (time.perf_counter() - start) / repeats
-                print(f"  {n:4d} particles  {method:14s} {out[f'{l}|{n}|{method}']:.3f} s per design", flush=True)
+                out[f"{n}|{l}|{method}"] = (time.perf_counter() - start) / repeats
+                print(f"  {n:4d} particles  {method:14s} {out[f'{n}|{l}|{method}']:.3f} s per design", flush=True)
 
     with open(os.path.join(HERE, "design_timing.json"), "w") as fh:
         json.dump(out, fh)
@@ -651,15 +650,15 @@ def report():
     if os.path.exists(tpath):
         with open(tpath) as fh:
             timing = json.load(fh)
-        # keys are "strength|particles|method"
+
+        parsed_key = [k.split("|") for k in timing]
+        counts = [int(pk[0]) for pk in parsed_key]
+        lambdas = [float(pk[1]) for pk in parsed_key]
+        methods = [pk[2] for pk in parsed_key]
         print("\nClean timing, seconds per new design (50 earlier designs)")
-        for lam in sorted({float(k.split("|")[0]) for k in timing}):
-            counts = sorted({int(k.split("|")[1]) for k in timing if float(k.split("|")[0]) == lam})
-            print(f"  strength {lam:g}:  " + "".join(f"{n:>9d}" for n in counts) + "   particles")
-            for m in METHODS:
-                print(f"  {m:14s}  " + "".join(f"{timing[f'{k_lam}|{n}|{m}']:9.3f}"
-                      for n in counts for k_lam in [next(k.split('|')[0] for k in timing
-                      if float(k.split('|')[0]) == lam)]))
+        print("  method          " + "particle count      " + "   lambda")
+        for c, l, m in zip(counts, lambdas, methods):
+            print(f"  {m:14s}  " +  f"  {c}  " +  f"  {l}  ")
     make_figure(results)
     make_sequence_figures(results)
 
